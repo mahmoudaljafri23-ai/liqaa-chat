@@ -715,9 +715,9 @@ app.get('/api/profile', (req, res) => {
 // 🚀 App Version & In-App Force Update Management
 // =============================================
 let appVersionConfig = {
-  latestVersion: "1.3.6",
-  latestVersionCode: 37,
-  minRequiredVersionCode: 37, // Any installed version < 37 will be asked/forced to update
+  latestVersion: "1.3.7",
+  latestVersionCode: 38,
+  minRequiredVersionCode: 38, // Any installed version < 38 will be asked/forced to update
   forceUpdate: true,
   title: "تحديث جديد متوفر لـ Loky Chat! 🚀👑",
   message: "يرجى تحديث التطبيق الآن للاستمتاع بالسرعة الفائقة في الاتصال والمطابقة المباشرة ومكالمات الفيديو فائقة الوضوح.",

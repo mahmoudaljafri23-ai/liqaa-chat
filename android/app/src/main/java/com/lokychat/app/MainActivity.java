@@ -1,18 +1,12 @@
 package com.lokychat.app;
 
 import android.Manifest;
-import android.annotation.SuppressLint;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.location.Address;
-import android.location.Geocoder;
-import android.location.Location;
-import android.location.LocationListener;
-import android.location.LocationManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
@@ -43,7 +37,6 @@ import android.webkit.WebViewClient;
 public class MainActivity extends BridgeActivity {
     private static final int PERMISSIONS_REQUEST_CODE = 101;
     private static final String NOTIFICATION_CHANNEL_ID = "lokychat_channel_main";
-    private LocationManager locationManager;
     private static final int RC_SIGN_IN = 9001;
     private GoogleSignInClient mGoogleSignInClient;
 
@@ -240,7 +233,7 @@ public class MainActivity extends BridgeActivity {
             if (getBridge() != null && getBridge().getWebView() != null) {
                 WebView webView = getBridge().getWebView();
                 WebSettings settings = webView.getSettings();
-                settings.setGeolocationEnabled(true);
+                settings.setGeolocationEnabled(false);
                 settings.setJavaScriptEnabled(true);
                 settings.setDomStorageEnabled(true);
                 settings.setDatabaseEnabled(true);
@@ -423,12 +416,6 @@ public class MainActivity extends BridgeActivity {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             permissions.add(Manifest.permission.RECORD_AUDIO);
         }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            permissions.add(Manifest.permission.ACCESS_FINE_LOCATION);
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            permissions.add(Manifest.permission.ACCESS_COARSE_LOCATION);
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 permissions.add(Manifest.permission.POST_NOTIFICATIONS);
@@ -460,86 +447,24 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    @SuppressLint("MissingPermission")
     private void detectAndSendLocation() {
         try {
-            boolean hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-            boolean hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-
-            if (!hasFine && !hasCoarse) {
-                return;
-            }
-
-            if (locationManager == null) {
-                locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-            }
-
-            Location bestLocation = null;
-            if (locationManager != null) {
-                if (hasFine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                    bestLocation = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
-                }
-                if (bestLocation == null && locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                    bestLocation = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
-                }
-                if (bestLocation == null && locationManager.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)) {
-                    bestLocation = locationManager.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
-                }
-            }
-
-            if (bestLocation != null) {
-                processAndSendLocation(bestLocation.getLatitude(), bestLocation.getLongitude());
-            } else if (locationManager != null) {
-                String provider = hasFine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
-                        ? LocationManager.GPS_PROVIDER
-                        : LocationManager.NETWORK_PROVIDER;
-
-                locationManager.requestSingleUpdate(provider, new LocationListener() {
-                    @Override
-                    public void onLocationChanged(@NonNull Location location) {
-                        processAndSendLocation(location.getLatitude(), location.getLongitude());
-                    }
-                    @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
-                    @Override public void onProviderEnabled(@NonNull String provider) {}
-                    @Override public void onProviderDisabled(@NonNull String provider) {}
-                }, null);
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-    private void processAndSendLocation(double lat, double lon) {
-        new Thread(() -> {
-            try {
-                Geocoder geocoder = new Geocoder(MainActivity.this, new Locale("ar"));
-                List<Address> addresses = geocoder.getFromLocation(lat, lon, 1);
-                String countryCode = "";
-                String countryName = "";
-
-                if (addresses != null && !addresses.isEmpty()) {
-                    Address address = addresses.get(0);
-                    countryCode = address.getCountryCode();
-                    countryName = address.getCountryName();
-                }
-
-                final String finalCode = (countryCode != null) ? countryCode.toUpperCase() : "";
-                final String finalName = (countryName != null) ? countryName : "";
-                final double finalLat = lat;
-                final double finalLon = lon;
-
+            Locale loc = Locale.getDefault();
+            String code = (loc.getCountry() != null) ? loc.getCountry().toUpperCase(Locale.US) : "";
+            String name = loc.getDisplayCountry(new Locale("ar"));
+            if (!code.isEmpty()) {
+                final String finalCode = code;
+                final String finalName = (name != null) ? name : "";
                 runOnUiThread(() -> {
                     if (getBridge() != null && getBridge().getWebView() != null) {
-                        String js = String.format(
-                            "if (window.onNativeLocationDetected) { window.onNativeLocationDetected('%s', '%s', %f, %f); }",
-                            finalCode, finalName.replace("'", "\\'"), finalLat, finalLon
+                        String js = String.format(Locale.US,
+                            "if (window.onNativeLocationDetected) { window.onNativeLocationDetected('%s', '%s', 0, 0); }",
+                            finalCode, escapeJs(finalName)
                         );
                         getBridge().getWebView().evaluateJavascript(js, null);
                     }
                 });
-            } catch (Exception e) {
-                e.printStackTrace();
             }
-        }).start();
+        } catch (Exception ignored) {}
     }
 }

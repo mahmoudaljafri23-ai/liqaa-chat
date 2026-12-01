@@ -1678,8 +1678,8 @@ function initEmailSuggestions() {
 // =============================================
 // 🚀 App Version & In-App Force Update System
 // =============================================
-const CURRENT_APP_VERSION = '1.3.6';
-const CURRENT_VERSION_CODE = 37; // Version code of this build
+const CURRENT_APP_VERSION = '1.3.7';
+const CURRENT_VERSION_CODE = 38; // Version code of this build
 
 async function checkAppUpdate(isManualCheck = false) {
   try {
