@@ -186,6 +186,12 @@
           </div>
         </div>
 
+        <!-- In-App Feedback & Child Safety Report Button (Always accessible without leaving app) -->
+        <button type="button" id="home-open-report-btn" onclick="window.openInAppFeedbackModal && window.openInAppFeedbackModal()" style="width: 100%; margin-top: 10px; background: rgba(239, 68, 68, 0.12); border: 1.5px solid rgba(239, 68, 68, 0.45); color: #fca5a5; border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; font-weight: 800; cursor: pointer;">
+          <span>🛡️</span>
+          <span>إبلاغ عن مخالفة / سلامة الأطفال أو إرسال ملاحظات</span>
+        </button>
+
       </div>
 
       <!-- Main Live Camera Card (Active Only During Search / Video Call) -->
@@ -1016,6 +1022,9 @@
           🔒 جميع اتصالات الفيديو مشفرة بتقنية P2P المباشرة، ولا يتم تخزين أو تسجيل أي مكالمات لضمان خصوصيتك التامة.
         </p>
         <div class="royal-policy-box" style="margin: 0;">
+          <button type="button" id="settings-open-report-btn" onclick="window.openInAppFeedbackModal && window.openInAppFeedbackModal()" class="policy-pill-item policy-danger" style="width: 100%; justify-content: center; cursor: pointer; font-weight: 800; border: 1.5px solid rgba(239,68,68,0.5);">
+            <span>🚨</span> إبلاغ عن سلامة الأطفال / إرسال ملاحظات (داخل التطبيق)
+          </button>
           <a href="https://mahmoudaljafri23-ai.github.io/liqaa-chat/child-safety.html" target="_blank" class="policy-pill-item policy-csae">
             <span>🛡️</span> معايير سلامة المستخدمين والأطفال (CSAE)
           </a>
@@ -1058,7 +1067,7 @@
       <div style="width: 100%; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.45); padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(255,215,0,0.25);">
         <div style="text-align: right;">
           <span style="font-size: 11px; color: #94a3b8; display: block;">إصدار التطبيق الحالي:</span>
-          <strong style="font-size: 13.5px; color: #ffd700;">v1.2.6 الملكي 👑</strong>
+          <strong style="font-size: 13.5px; color: #ffd700;">v1.3.6 الملكي 👑</strong>
         </div>
         <button type="button" onclick="window.checkAppUpdate && window.checkAppUpdate(true)" style="background: linear-gradient(135deg, rgba(255,215,0,0.2), rgba(255,140,0,0.2)); border: 1.2px solid #ffd700; color: #ffd700; font-size: 11.5px; font-weight: 800; padding: 7px 12px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
           <span>🔄</span>
@@ -1277,24 +1286,28 @@
     </div>
   </div>
 
-  <!-- User Report Violation Modal -->
-  <div id="report-modal" class="modal hidden" style="z-index: 10003; background: rgba(0,0,0,0.85);">
-    <div class="modal-content" style="max-width: 400px; text-align: right; background: #16162a; border: 2px solid #ef4444; border-radius: 24px; padding: 22px;">
+  <!-- User Report Violation & In-App Feedback Modal -->
+  <div id="report-modal" class="modal hidden" style="z-index: 10006; background: rgba(0,0,0,0.88);">
+    <div class="modal-content" style="max-width: 410px; text-align: right; background: #16162a; border: 2px solid #ef4444; border-radius: 24px; padding: 22px;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-        <h3 style="color: #f87171; margin: 0; font-size: 18px; font-weight: 800;">🚩 إبلاغ عن مخالفة</h3>
+        <h3 style="color: #f87171; margin: 0; font-size: 17px; font-weight: 800;">🚩 إبلاغ عن مخالفة / ملاحظات داخل التطبيق</h3>
         <button id="close-report-modal-btn" style="background: none; border: none; color: #aaa; font-size: 20px; cursor: pointer; padding: 4px;">✕</button>
       </div>
-      <p style="font-size: 12px; color: #ccc; margin-bottom: 14px; line-height: 1.5;">
-        سيتم مراجعة البلاغ شخصياً وفورياً من قِبل إدارة التطبيق (المشرف) للتحقق واتخاذ الإجراء اللازم:
+      <p style="font-size: 12px; color: #cbd5e1; margin-bottom: 14px; line-height: 1.5;">
+        أرسل بلاغك عن سلامة الأطفال أو أي مخالفة أو ملاحظات مباشرة إلى إدارة التطبيق داخل التطبيق دون مغادرته:
       </p>
 
       <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
         <label style="display: flex; align-items: center; gap: 10px; padding: 10px; background: rgba(239,68,68,0.18); border: 1.5px solid rgba(239,68,68,0.45); border-radius: 12px; cursor: pointer;">
-          <input type="radio" name="report-reason" value="انتهاك معايير سلامة الأطفال أو استغلال قاصر (Child Safety / CSAE)">
+          <input type="radio" name="report-reason" value="انتهاك معايير سلامة الأطفال أو استغلال قاصر (Child Safety / CSAE)" checked>
           <span style="font-size: 13px; color: #f87171; font-weight: bold;">🛡️ انتهاك معايير سلامة الأطفال أو استغلال قاصر (Child Safety / CSAE)</span>
         </label>
+        <label style="display: flex; align-items: center; gap: 10px; padding: 10px; background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.3); border-radius: 12px; cursor: pointer;">
+          <input type="radio" name="report-reason" value="ملاحظات واقتراحات أو استفسار للإدارة (In-App Feedback)">
+          <span style="font-size: 13px; color: #7dd3fc; font-weight: bold;">💬 ملاحظات واقتراحات أو تواصل مع الإدارة (In-App Feedback)</span>
+        </label>
         <label style="display: flex; align-items: center; gap: 10px; padding: 10px; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 12px; cursor: pointer;">
-          <input type="radio" name="report-reason" value="جنس غير صحيح / مزيف (ذكر يدعي أنثى أو العكس)" checked>
+          <input type="radio" name="report-reason" value="جنس غير صحيح / مزيف (ذكر يدعي أنثى أو العكس)">
           <span style="font-size: 13px; color: #fff; font-weight: bold;">⚠️ جنس غير صحيح (ذكر يدعي أنثى أو العكس)</span>
         </label>
         <label style="display: flex; align-items: center; gap: 10px; padding: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; cursor: pointer;">
@@ -1311,11 +1324,15 @@
         </label>
       </div>
 
-      <textarea id="report-details-input" placeholder="اكتب تفاصيل إضافية إن وُجدت (اختياري)..." style="width: 100%; height: 60px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 12px; margin-bottom: 14px; resize: none;" dir="rtl"></textarea>
+      <textarea id="report-details-input" placeholder="اكتب البلاغ أو الملاحظات والتفاصيل هنا (مباشرة داخل التطبيق)..." style="width: 100%; height: 66px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 12px; margin-bottom: 10px; resize: none;" dir="rtl"></textarea>
+
+      <div style="font-size: 11px; color: #94a3b8; margin-bottom: 12px; text-align: center;">
+        مسؤول سلامة الأطفال (m.r world): lahzathome@gmail.com
+      </div>
 
       <div style="display: flex; gap: 8px;">
         <button id="submit-report-btn" class="action-button" style="flex: 1.3; background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; font-weight: 800; border: none; font-size: 13px; padding: 10px; border-radius: 12px;">
-          🚨 إرسال البلاغ للمشرف
+          🚨 إرسال البلاغ / الملاحظات
         </button>
         <button id="cancel-report-btn" class="action-button secondary-btn" style="flex: 0.7; border-radius: 12px; font-size: 13px; padding: 10px;">
           إلغاء

@@ -1678,8 +1678,8 @@ function initEmailSuggestions() {
 // =============================================
 // 🚀 App Version & In-App Force Update System
 // =============================================
-const CURRENT_APP_VERSION = '1.3.5';
-const CURRENT_VERSION_CODE = 36; // Version code of this build
+const CURRENT_APP_VERSION = '1.3.6';
+const CURRENT_VERSION_CODE = 37; // Version code of this build
 
 async function checkAppUpdate(isManualCheck = false) {
   try {
@@ -1848,17 +1848,19 @@ function setupReportModal() {
   const submitReportBtn = $('#submit-report-btn');
   const reportDetailsInput = $('#report-details-input');
 
-  function openReportModalForCurrentPartner() {
-    if (!currentPartner || !currentPartner.id) {
-      showGemToast('⚠️ لا يوجد شخص متصل معك حالياً لتقديم بلاغ ضده');
+  function openReportModal(requirePartner = false) {
+    if (requirePartner && (!currentPartner || !currentPartner.id)) {
+      showGemToast('⚠️ لا يوجد شخص متصل معك حالياً');
       return;
     }
     if (reportDetailsInput) reportDetailsInput.value = '';
     if (reportModal) reportModal.classList.remove('hidden');
   }
 
+  window.openInAppFeedbackModal = () => openReportModal(false);
+
   if (reportPartnerBtn) {
-    reportPartnerBtn.onclick = openReportModalForCurrentPartner;
+    reportPartnerBtn.onclick = () => openReportModal(true);
   }
 
   if (closeReportBtn) {
@@ -1870,24 +1872,19 @@ function setupReportModal() {
 
   if (submitReportBtn) {
     submitReportBtn.onclick = async () => {
-      if (!currentPartner || !currentPartner.id) {
-        showGemToast('⚠️ لا يوجد شريك محدد للإبلاغ عنه');
-        if (reportModal) reportModal.classList.add('hidden');
-        return;
-      }
-
       const selectedOption = $('input[name="report-reason"]:checked');
-      const reason = selectedOption ? selectedOption.value : 'مخالفة';
+      const reason = selectedOption ? selectedOption.value : 'ملاحظات / إبلاغ داخل التطبيق';
       const details = reportDetailsInput ? reportDetailsInput.value.trim() : '';
 
+      const hasPartner = !!(currentPartner && currentPartner.id);
       try {
         const payload = {
           reporterUsername: userProfile.username || 'مستخدم',
           reporterPhone: userProfile.phone || '',
-          reportedUsername: currentPartner.username || 'مستخدم',
-          reportedGender: currentPartner.gender || '',
-          reportedCountry: currentPartner.country || '',
-          reportedSocketId: currentPartner.socketId || currentPartner.id,
+          reportedUsername: hasPartner ? (currentPartner.username || 'مستخدم') : 'بلاغ عام / ملاحظات داخل التطبيق',
+          reportedGender: hasPartner ? (currentPartner.gender || '') : '',
+          reportedCountry: hasPartner ? (currentPartner.country || '') : '',
+          reportedSocketId: hasPartner ? (currentPartner.socketId || currentPartner.id) : (socket && socket.id ? socket.id : 'in-app-feedback'),
           reason: reason,
           details: details
         };
@@ -1899,13 +1896,13 @@ function setupReportModal() {
         });
         const data = await res.json();
         if (data && data.success) {
-          showGemToast('🚨 تم إرسال البلاغ بنجاح! ستتم مراجعته يدوياً من قِبل المشرف.');
+          showGemToast('🚨 تم إرسال البلاغ والملاحظات للإدارة بنجاح داخل التطبيق!');
         } else {
-          showGemToast('✅ تم تسجيل بلاغك وسيقوم المشرف بمراجعته فوراً');
+          showGemToast('✅ تم تسجيل بلاغك وملاحظاتك وسيتم مراجعتها فوراً');
         }
       } catch (err) {
         console.error('[Report error]', err);
-        showGemToast('🚨 تم إرسال البلاغ وسيقوم المشرف بمراجعته فوراً');
+        showGemToast('🚨 تم استلام بلاغك وملاحظاتك وستتم مراجعتها فوراً');
       }
 
       if (reportModal) reportModal.classList.add('hidden');
