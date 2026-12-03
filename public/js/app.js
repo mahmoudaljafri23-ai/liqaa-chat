@@ -480,88 +480,119 @@ function getInstantCountry() {
   return { code: 'JO', name: 'الأردن' };
 }
 
+let detectedStrongCountry = false;
+
 function applyCountry(code, name) {
-  myHomeCountryCode = code;
-  selectedCountry = code;
-  selectedCountryName = name || AR_COUNTRY_NAMES[code] || code;
+  const cleanCode = (code || '').toString().trim().toUpperCase();
+  if (!cleanCode || cleanCode === 'ALL' || cleanCode === 'XX') return;
+
+  myHomeCountryCode = cleanCode;
+  selectedCountry = cleanCode;
+  selectedCountryName = AR_COUNTRY_NAMES[cleanCode] || name || cleanCode;
+
+  if (userProfile) {
+    userProfile.country = cleanCode;
+  }
 
   const royalHomeName = $('#royal-home-country-name');
-  if (royalHomeName) royalHomeName.textContent = `بلدي (${selectedCountryName} ${countryCodeToFlag(code)})`;
+  if (royalHomeName) royalHomeName.textContent = `بلدي (${selectedCountryName} ${countryCodeToFlag(cleanCode)})`;
 
   if (selectedTargetCountryMode === 'HOME') {
-    selectedTargetCountryCode = code;
+    selectedTargetCountryCode = cleanCode;
     selectedTargetCountryName = selectedCountryName;
     const pillText = $('#pill-selected-country-text');
     if (pillText) pillText.textContent = `🏠 ${selectedCountryName}`;
+    const prefCountryFlag = $('#royal-pref-country-flag');
+    const prefCountryText = $('#royal-pref-country-text');
+    if (prefCountryFlag) prefCountryFlag.textContent = countryCodeToFlag(cleanCode);
+    if (prefCountryText) prefCountryText.textContent = `بلدي (${selectedCountryName})`;
+  }
+
+  // Sync updated country with live socket server immediately
+  if (socket && socket.connected && userProfile) {
+    const isOwner = isCreatorAccount();
+    socket.emit('register', {
+      gender: selectedGender || userProfile.gender || 'male',
+      myCountry: cleanCode,
+      targetCountry: selectedTargetCountryCode || 'ALL',
+      country: cleanCode,
+      countryName: selectedCountryName,
+      genderFilter: selectedGenderFilter || 'any',
+      username: isOwner ? (userProfile.username || 'محمود الجعفري') : (userProfile.username || 'مستخدم'),
+      serialNumber: isOwner ? (userProfile.serialNumber || 'LQ-244400') : (userProfile.serialNumber || ''),
+      phone: userProfile.phone || '',
+      accountEmail: (userProfile.accountEmail || '').toLowerCase().trim(),
+      isAdmin: isOwner,
+      isOwnerVerified: isOwner
+    });
   }
 
   validateForm();
 }
 
-// Native Android Location Bridge Listener
+async function detectCountry() {
+  const endpoints = [
+    `${API_BASE_URL}/api/my-country`,
+    ...GEO_APIS
+  ];
+  for (const url of endpoints) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 2500);
+      const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const rawCode = data.code || data.country_code || data.countryCode || '';
+      if (rawCode && String(rawCode).trim().length === 2) {
+        const cleanCode = String(rawCode).trim().toUpperCase();
+        if (cleanCode !== 'XX' && cleanCode !== 'T1') {
+          return {
+            code: cleanCode,
+            name: AR_COUNTRY_NAMES[cleanCode] || data.name || data.country_name || data.country || cleanCode
+          };
+        }
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+// Native Android Mobile Network Country Listener (SIM/Cell Tower ISO - zero permissions)
 window.onNativeLocationDetected = function(code, name, lat, lon) {
-  console.log('[Native Location] Received from Android:', code, name, lat, lon);
-  if (code) {
-    const finalName = name || AR_COUNTRY_NAMES[code] || code;
+  console.log('[Native Country] Received from Android Telephony:', code, name);
+  if (code && code.length === 2 && code !== 'XX') {
+    detectedStrongCountry = true;
+    const finalName = AR_COUNTRY_NAMES[code.toUpperCase()] || name || code;
     applyCountry(code, finalName);
-    showGemToast(`📍 تم تحديد بلدك تلقائياً عبر GPS: ${finalName} ${countryCodeToFlag(code)}`);
   }
 };
 
 async function autoDetectCountry() {
-  // 1. Instant 0ms fallback from timezone
-  const instant = getInstantCountry();
-  applyCountry(instant.code, instant.name);
+  // 1. Instant 0ms fallback from timezone (only if not already strongly detected)
+  if (!detectedStrongCountry) {
+    const instant = getInstantCountry();
+    applyCountry(instant.code, instant.name);
+  }
 
-  // 2. Request native Android GPS via Java Bridge
+  // 2. Request native Android cell-network/SIM country via Java Bridge (zero permissions, 100% accurate to physical country)
   try {
     if (window.AndroidBridge && window.AndroidBridge.requestNativeLocation) {
       window.AndroidBridge.requestNativeLocation();
     }
   } catch (e) {
-    console.warn('[Native Location] Bridge call:', e);
+    console.warn('[Native Country] Bridge call:', e);
   }
 
-  // 3. Request Android/Browser GPS Geolocation & reverse-geocode
-  if (typeof navigator !== 'undefined' && navigator.geolocation && navigator.geolocation.getCurrentPosition) {
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const lat = position.coords.latitude;
-          const lon = position.coords.longitude;
-          const res = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ar`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.countryCode) {
-              const code = data.countryCode.toUpperCase();
-              const name = AR_COUNTRY_NAMES[code] || data.countryName || code;
-              applyCountry(code, name);
-              return;
-            }
-          }
-        } catch (e) {
-          console.warn('[GPS] Reverse geocoding error:', e);
-        }
-      },
-      (err) => {
-        console.warn('[GPS] Geolocation permission/fetch error:', err);
-      },
-      { timeout: 8000, enableHighAccuracy: true }
-    );
-  }
-
-  // 4. Background IP refinement
+  // 3. Real IP Geolocation check (overrides timezone guess cleanly if cell network wasn't available, e.g. Wi-Fi tablet)
   try {
-    const result = await Promise.race([
-      detectCountry(),
-      new Promise(resolve => setTimeout(() => resolve(null), 2000))
-    ]);
-
-    if (result && result.code) {
+    const result = await detectCountry();
+    if (result && result.code && !detectedStrongCountry) {
+      detectedStrongCountry = true;
       applyCountry(result.code, AR_COUNTRY_NAMES[result.code] || result.name || result.code);
     }
   } catch (e) {
-    console.warn('[Geo] Background IP check skipped:', e);
+    console.warn('[Geo] IP check skipped:', e);
   }
 }
 
@@ -1678,8 +1709,8 @@ function initEmailSuggestions() {
 // =============================================
 // 🚀 App Version & In-App Force Update System
 // =============================================
-const CURRENT_APP_VERSION = '1.3.7';
-const CURRENT_VERSION_CODE = 38; // Version code of this build
+const CURRENT_APP_VERSION = '1.3.8';
+const CURRENT_VERSION_CODE = 39; // Version code of this build
 
 async function checkAppUpdate(isManualCheck = false) {
   try {
@@ -5735,6 +5766,13 @@ function endCall() {
 
   if (window.AndroidBridge && typeof window.AndroidBridge.resetAudioToNormal === 'function') {
     window.AndroidBridge.resetAudioToNormal();
+    setTimeout(() => {
+      try {
+        if (currentState === 'idle' && window.AndroidBridge && typeof window.AndroidBridge.resetAudioToNormal === 'function') {
+          window.AndroidBridge.resetAudioToNormal();
+        }
+      } catch (e) {}
+    }, 350);
   }
 }
 window.endCall = endCall;
@@ -6615,20 +6653,42 @@ if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App
   } catch (e) {}
 }
 
-// Background visibility handler: release idle mic and reset audio so other apps (Facebook, etc.) keep external speakers
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') {
-    if (appState !== 'in-call') {
+// Background / close cleanup: release active call, mic, and restore normal system speaker routing immediately
+window.onAppBackgroundCleanup = function() {
+  try {
+    if (currentState === 'connected' || currentState === 'searching') {
+      endCall();
+    } else {
+      cleanupPeerConnection();
       if (localStream) {
-        localStream.getAudioTracks().forEach(t => {
-          try { t.stop(); } catch(e) {}
+        localStream.getTracks().forEach(t => {
+          try { t.stop(); } catch (e) {}
         });
+        localStream = null;
+      }
+      if (welcomeCamStream) {
+        welcomeCamStream.getTracks().forEach(t => {
+          try { t.stop(); } catch (e) {}
+        });
+        welcomeCamStream = null;
       }
       if (window.AndroidBridge && typeof window.AndroidBridge.resetAudioToNormal === 'function') {
         window.AndroidBridge.resetAudioToNormal();
       }
     }
+  } catch (e) {}
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    window.onAppBackgroundCleanup();
   }
+});
+window.addEventListener('pagehide', () => {
+  window.onAppBackgroundCleanup();
+});
+window.addEventListener('beforeunload', () => {
+  window.onAppBackgroundCleanup();
 });
 
 // =============================================

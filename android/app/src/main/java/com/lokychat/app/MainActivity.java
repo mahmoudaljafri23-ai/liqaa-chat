@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
@@ -39,6 +41,7 @@ public class MainActivity extends BridgeActivity {
     private static final String NOTIFICATION_CHANNEL_ID = "lokychat_channel_main";
     private static final int RC_SIGN_IN = 9001;
     private GoogleSignInClient mGoogleSignInClient;
+    private final Handler audioResetHandler = new Handler(Looper.getMainLooper());
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -145,27 +148,56 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
-        resetSystemAudioMode();
+        triggerJsBackgroundCleanupAndResetAudio();
     }
 
     @Override
     public void onStop() {
         super.onStop();
-        resetSystemAudioMode();
+        triggerJsBackgroundCleanupAndResetAudio();
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
+        audioResetHandler.removeCallbacksAndMessages(null);
         resetSystemAudioMode();
+    }
+
+    private void triggerJsBackgroundCleanupAndResetAudio() {
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().evaluateJavascript(
+                    "if (window.onAppBackgroundCleanup) window.onAppBackgroundCleanup();",
+                    null
+                );
+            }
+        } catch (Exception ignored) {}
+        scheduleFullAudioReset();
+    }
+
+    private void scheduleFullAudioReset() {
+        audioResetHandler.removeCallbacksAndMessages(null);
+        resetSystemAudioMode();
+        audioResetHandler.postDelayed(this::resetSystemAudioMode, 150);
+        audioResetHandler.postDelayed(this::resetSystemAudioMode, 450);
+        audioResetHandler.postDelayed(this::resetSystemAudioMode, 900);
     }
 
     private void resetSystemAudioMode() {
         try {
             android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
             if (am != null) {
-                am.setMode(android.media.AudioManager.MODE_NORMAL);
                 am.setSpeakerphoneOn(false);
+                am.setMode(android.media.AudioManager.MODE_NORMAL);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    try {
+                        am.clearCommunicationDevice();
+                    } catch (Exception ignored) {}
+                }
+                try {
+                    am.abandonAudioFocus(null);
+                } catch (Exception ignored) {}
             }
         } catch (Exception ignored) {}
     }
@@ -333,11 +365,11 @@ public class MainActivity extends BridgeActivity {
                                 android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
                                 if (am != null) {
                                     if (enable) {
+                                        audioResetHandler.removeCallbacksAndMessages(null);
                                         am.setMode(android.media.AudioManager.MODE_IN_COMMUNICATION);
                                         am.setSpeakerphoneOn(true);
                                     } else {
-                                        am.setMode(android.media.AudioManager.MODE_NORMAL);
-                                        am.setSpeakerphoneOn(false);
+                                        scheduleFullAudioReset();
                                     }
                                 }
                             } catch (Exception ignored) {}
@@ -346,7 +378,7 @@ public class MainActivity extends BridgeActivity {
 
                     @JavascriptInterface
                     public void resetAudioToNormal() {
-                        runOnUiThread(() -> resetSystemAudioMode());
+                        runOnUiThread(() -> scheduleFullAudioReset());
                     }
 
                     @JavascriptInterface
@@ -449,17 +481,28 @@ public class MainActivity extends BridgeActivity {
 
     private void detectAndSendLocation() {
         try {
-            Locale loc = Locale.getDefault();
-            String code = (loc.getCountry() != null) ? loc.getCountry().toUpperCase(Locale.US) : "";
-            String name = loc.getDisplayCountry(new Locale("ar"));
-            if (!code.isEmpty()) {
+            String code = "";
+            android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
+            if (tm != null) {
+                String netIso = tm.getNetworkCountryIso();
+                if (netIso != null && netIso.trim().length() == 2) {
+                    code = netIso.trim().toUpperCase(Locale.US);
+                } else {
+                    String simIso = tm.getSimCountryIso();
+                    if (simIso != null && simIso.trim().length() == 2) {
+                        code = simIso.trim().toUpperCase(Locale.US);
+                    }
+                }
+            }
+
+            if (!code.isEmpty() && !code.equals("XX") && !code.equals("ZZ")) {
                 final String finalCode = code;
-                final String finalName = (name != null) ? name : "";
+                final String finalName = new Locale("", code).getDisplayCountry(new Locale("ar"));
                 runOnUiThread(() -> {
                     if (getBridge() != null && getBridge().getWebView() != null) {
                         String js = String.format(Locale.US,
                             "if (window.onNativeLocationDetected) { window.onNativeLocationDetected('%s', '%s', 0, 0); }",
-                            finalCode, escapeJs(finalName)
+                            finalCode, escapeJs(finalName != null ? finalName : "")
                         );
                         getBridge().getWebView().evaluateJavascript(js, null);
                     }

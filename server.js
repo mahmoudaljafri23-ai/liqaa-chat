@@ -110,8 +110,30 @@ app.get(['/delete-account', '/delete-account.html'], (req, res) => {
 });
 
 // Middleware
+app.set('trust proxy', true);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Instant server-side IP country detection (bypasses wrong phone locale settings)
+app.get('/api/my-country', async (req, res) => {
+  try {
+    const cfCountry = (req.headers['cf-ipcountry'] || '').toString().trim().toUpperCase();
+    if (cfCountry && cfCountry.length === 2 && cfCountry !== 'XX' && cfCountry !== 'T1') {
+      return res.json({ success: true, code: cfCountry });
+    }
+    const rawIp = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').toString().split(',')[0].trim().replace('::ffff:', '');
+    if (rawIp && rawIp !== '127.0.0.1' && rawIp !== '::1') {
+      const geoRes = await fetch(`https://ipwho.is/${encodeURIComponent(rawIp)}`);
+      if (geoRes.ok) {
+        const data = await geoRes.json();
+        if (data && data.success !== false && data.country_code) {
+          return res.json({ success: true, code: String(data.country_code).toUpperCase(), name: data.country || '' });
+        }
+      }
+    }
+  } catch (e) {}
+  res.json({ success: false, code: '' });
+});
 
 // =============================================
 // 💰 Tap Payments Gateway API (إيداع الفيزا والماستركارد)
@@ -715,9 +737,9 @@ app.get('/api/profile', (req, res) => {
 // 🚀 App Version & In-App Force Update Management
 // =============================================
 let appVersionConfig = {
-  latestVersion: "1.3.7",
-  latestVersionCode: 38,
-  minRequiredVersionCode: 38, // Any installed version < 38 will be asked/forced to update
+  latestVersion: "1.3.8",
+  latestVersionCode: 39,
+  minRequiredVersionCode: 39, // Any installed version < 39 will be asked/forced to update
   forceUpdate: true,
   title: "تحديث جديد متوفر لـ Loky Chat! 🚀👑",
   message: "يرجى تحديث التطبيق الآن للاستمتاع بالسرعة الفائقة في الاتصال والمطابقة المباشرة ومكالمات الفيديو فائقة الوضوح.",
