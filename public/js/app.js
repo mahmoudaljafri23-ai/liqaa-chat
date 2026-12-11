@@ -78,7 +78,9 @@ window.applyGoogleAccount = function(email, name, picture, idToken) {
 window.onNativeGoogleSignInError = function(code) {
   console.warn('[Native Google Sign-In Error Code]:', code);
   if (typeof window.resetGoogleBtnUI === 'function') window.resetGoogleBtnUI();
-  if (code === 12501) {
+  if (code === -1) {
+    if (typeof showGemToast === 'function') showGemToast('ℹ️ خدمات Google غير متوفرة على هذا الجهاز، يرجى تسجيل الدخول بالبريد الإلكتروني والرقم السري');
+  } else if (code === 12501) {
     if (typeof showGemToast === 'function') showGemToast('ℹ️ تم إلغاء اختيار حساب Google');
   } else if (code === 10) {
     if (typeof showGemToast === 'function') showGemToast('⚠️ يلزم إضافة بصمة Google Play إلى Firebase، يمكنك الدخول بالبريد والرقم السري مؤقتاً');

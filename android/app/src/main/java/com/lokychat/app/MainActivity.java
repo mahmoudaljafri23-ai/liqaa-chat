@@ -30,6 +30,8 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
 import com.google.android.gms.auth.api.signin.GoogleSignInClient;
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.tasks.Task;
 import android.os.Message;
@@ -385,6 +387,13 @@ public class MainActivity extends BridgeActivity {
                     public void startNativeGoogleSignIn() {
                         runOnUiThread(() -> {
                             try {
+                                int gmsStatus = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(MainActivity.this);
+                                if (gmsStatus != ConnectionResult.SUCCESS) {
+                                    if (getBridge() != null && getBridge().getWebView() != null) {
+                                        getBridge().getWebView().evaluateJavascript("window.onNativeGoogleSignInError && window.onNativeGoogleSignInError(-1);", null);
+                                    }
+                                    return;
+                                }
                                 if (mGoogleSignInClient == null) {
                                     initGoogleSignIn();
                                 }
@@ -396,6 +405,9 @@ public class MainActivity extends BridgeActivity {
                                 }
                             } catch (Exception e) {
                                 e.printStackTrace();
+                                if (getBridge() != null && getBridge().getWebView() != null) {
+                                    getBridge().getWebView().evaluateJavascript("window.onNativeGoogleSignInError && window.onNativeGoogleSignInError(-1);", null);
+                                }
                             }
                         });
                     }
@@ -419,15 +431,16 @@ public class MainActivity extends BridgeActivity {
                                 startActivity(intent);
                             } catch (Exception e) {
                                 try {
-                                    Intent webIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.lokychat.app"));
-                                    webIntent.setPackage("com.android.vending");
-                                    webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                    startActivity(webIntent);
-                                } catch (Exception e2) {
+                                    // Huawei AppGallery fallback
+                                    Intent huaweiIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("appmarket://details?id=com.lokychat.app"));
+                                    huaweiIntent.setPackage("com.huawei.appmarket");
+                                    huaweiIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    startActivity(huaweiIntent);
+                                } catch (Exception eHuawei) {
                                     try {
-                                        Intent fallback = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.lokychat.app"));
-                                        fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                        startActivity(fallback);
+                                        Intent webIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.lokychat.app"));
+                                        webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                        startActivity(webIntent);
                                     } catch (Exception ignored) {}
                                 }
                             }
