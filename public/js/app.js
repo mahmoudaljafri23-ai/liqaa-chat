@@ -1711,8 +1711,80 @@ function initEmailSuggestions() {
 // =============================================
 // 🚀 App Version & In-App Force Update System
 // =============================================
-const CURRENT_APP_VERSION = '1.3.8';
-const CURRENT_VERSION_CODE = 39; // Version code of this build
+const CURRENT_APP_VERSION = '1.3.9';
+const CURRENT_VERSION_CODE = 40; // Version code of this build
+
+function getStoreFlavor() {
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.getStoreFlavor === 'function') {
+      return window.AndroidBridge.getStoreFlavor() || 'google';
+    }
+  } catch (e) {}
+  return 'google';
+}
+
+function applyStoreFlavorUI() {
+  if (getStoreFlavor() === 'huawei') {
+    const googleBox = $('#google-auth-box');
+    const divider = $('#auth-quick-divider');
+    if (googleBox) googleBox.style.display = 'none';
+    if (divider) divider.style.display = 'none';
+  }
+}
+
+function initEarlyAccessModal() {
+  const modal = $('#early-access-modal');
+  if (!modal) return;
+  const closeBtn = $('#close-early-access-btn');
+  const skipBtn = $('#skip-early-access-btn');
+  const enableBtn = $('#early-access-enable-btn');
+
+  const dismiss = () => {
+    localStorage.setItem('loky_early_access_seen', '1');
+    modal.classList.add('hidden');
+  };
+
+  if (closeBtn) closeBtn.onclick = dismiss;
+  if (skipBtn) skipBtn.onclick = dismiss;
+  if (enableBtn) {
+    enableBtn.onclick = () => {
+      if (typeof window.requestAppNotificationPermission === 'function') {
+        window.requestAppNotificationPermission(false);
+      }
+      dismiss();
+    };
+  }
+
+  if (!localStorage.getItem('loky_early_access_seen')) {
+    setTimeout(() => {
+      const updateModal = $('#update-modal');
+      const isUpdateOpen = updateModal && !updateModal.classList.contains('hidden') && updateModal.style.display !== 'none';
+      if (!isUpdateOpen && currentState === 'idle') {
+        modal.classList.remove('hidden');
+      }
+    }, 1200);
+  }
+}
+
+async function checkLatestNotificationFallback() {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/latest-notification?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.success && data.notification && data.notification.id && data.notification.message) {
+      const notif = data.notification;
+      const lastSeenId = localStorage.getItem('last_seen_global_notif_id');
+      const ageMs = notif.timestamp ? (Date.now() - Number(notif.timestamp)) : 0;
+      if (lastSeenId !== notif.id && ageMs <= 48 * 60 * 60 * 1000) {
+        localStorage.setItem('last_seen_global_notif_id', notif.id);
+        if (window.AndroidBridge && typeof window.AndroidBridge.markNotificationSeen === 'function') {
+          window.AndroidBridge.markNotificationSeen(notif.id);
+        }
+        sendLocalPushNotification(notif.title || 'Loky Chat - لوكي شات 🚀', notif.message);
+      }
+    }
+  } catch (e) {}
+}
 
 async function checkAppUpdate(isManualCheck = false) {
   try {
@@ -1841,6 +1913,7 @@ function init() {
   checkPaymentSuccessQuery();
   updateOnlineDisplay();
   initPushNotifications();
+  applyStoreFlavorUI();
   setupAdminPinModal();
   setupWelcomeUI();
   setupSettingsUI();
@@ -1855,6 +1928,8 @@ function init() {
   updateRoyalPreferencesDisplay();
   updateProfileUI();
   setState('idle');
+  initEarlyAccessModal();
+  setTimeout(checkLatestNotificationFallback, 2500);
   if (IS_NATIVE_APP) {
     initPlayBilling();
   }
@@ -4761,7 +4836,12 @@ function connectSocket() {
 
   socket.on('global_notification', (data) => {
     if (!data) return;
-    if (data.id) localStorage.setItem('last_seen_global_notif_id', data.id);
+    if (data.id) {
+      localStorage.setItem('last_seen_global_notif_id', data.id);
+      if (window.AndroidBridge && typeof window.AndroidBridge.markNotificationSeen === 'function') {
+        window.AndroidBridge.markNotificationSeen(data.id);
+      }
+    }
     showGemToast(`📢 ${data.title}: ${data.message}`);
     sendLocalPushNotification(data.title || 'Loky Chat - لوكي شات 🚀', data.message);
   });
@@ -4770,8 +4850,23 @@ function connectSocket() {
     if (!data || !data.message) return;
     const lastSeenId = localStorage.getItem('last_seen_global_notif_id');
     if (data.id && lastSeenId === data.id) return;
-    if (data.id) localStorage.setItem('last_seen_global_notif_id', data.id);
+    if (data.id) {
+      localStorage.setItem('last_seen_global_notif_id', data.id);
+      if (window.AndroidBridge && typeof window.AndroidBridge.markNotificationSeen === 'function') {
+        window.AndroidBridge.markNotificationSeen(data.id);
+      }
+    }
     sendLocalPushNotification(data.title || 'Loky Chat - لوكي شات 🚀', data.message);
+  });
+
+  socket.on('admin_broadcast_result', (data) => {
+    if (data && data.success) {
+      if (data.fcmSent) {
+        showGemToast('✅ تم إرسال الإشعار الفوري (FCM + الخلفية) لجميع الهواتف بنجاح!');
+      } else {
+        showGemToast('📢 تم حفظ وبث الإشعار (سيصل للمتصلين فوراً وللمغلقين عبر المزامنة)!');
+      }
+    }
   });
 
   socket.on('gems_gift_received', (data) => {
@@ -6588,6 +6683,7 @@ window.handleAppBackButton = function() {
 
   // 1. Check if any dismissible modal is open
   const openModals = [
+    '#early-access-modal',
     '#settings-modal',
     '#gems-modal',
     '#friends-modal',

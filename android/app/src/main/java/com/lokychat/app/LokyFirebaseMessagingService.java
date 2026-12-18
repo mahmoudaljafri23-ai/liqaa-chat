@@ -29,6 +29,9 @@ public class LokyFirebaseMessagingService extends FirebaseMessagingService {
 
         String title = "Loky Chat - لوكي شات 🚀";
         String body = "لديك إشعار جديد في تطبيق لوكي شات!";
+        String notifId = remoteMessage.getData().containsKey("id")
+                ? remoteMessage.getData().get("id")
+                : remoteMessage.getMessageId();
 
         if (remoteMessage.getNotification() != null) {
             if (remoteMessage.getNotification().getTitle() != null) {
@@ -37,7 +40,8 @@ public class LokyFirebaseMessagingService extends FirebaseMessagingService {
             if (remoteMessage.getNotification().getBody() != null) {
                 body = remoteMessage.getNotification().getBody();
             }
-        } else if (remoteMessage.getData().size() > 0) {
+        }
+        if (remoteMessage.getData().size() > 0) {
             if (remoteMessage.getData().containsKey("title")) {
                 title = remoteMessage.getData().get("title");
             }
@@ -48,7 +52,14 @@ public class LokyFirebaseMessagingService extends FirebaseMessagingService {
             }
         }
 
-        showNotification(title, body);
+        if (notifId != null && !notifId.isEmpty()) {
+            if (LokyNotificationJobService.isAlreadySeen(getApplicationContext(), notifId)) {
+                return;
+            }
+            LokyNotificationJobService.markSeen(getApplicationContext(), notifId);
+        }
+
+        LokyNotificationJobService.displaySystemNotification(getApplicationContext(), title, body);
     }
 
     private void showNotification(String title, String message) {

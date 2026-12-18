@@ -50,6 +50,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PlayBillingPlugin.class);
         super.onCreate(savedInstanceState);
         createNotificationChannel();
+        LokyNotificationJobService.schedulePeriodicSync(this);
         initFirebaseMessaging();
         initGoogleSignIn();
         setupWebViewGeoAndBridge();
@@ -413,6 +414,16 @@ public class MainActivity extends BridgeActivity {
                     }
 
                     @JavascriptInterface
+                    public String getStoreFlavor() {
+                        return BuildConfig.STORE_FLAVOR;
+                    }
+
+                    @JavascriptInterface
+                    public void markNotificationSeen(String notifId) {
+                        LokyNotificationJobService.markSeen(MainActivity.this, notifId);
+                    }
+
+                    @JavascriptInterface
                     public void requestNotificationPermissionNative() {
                         runOnUiThread(() -> {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -424,6 +435,15 @@ public class MainActivity extends BridgeActivity {
                     @JavascriptInterface
                     public void openGooglePlayStore() {
                         runOnUiThread(() -> {
+                            if ("huawei".equals(BuildConfig.STORE_FLAVOR)) {
+                                try {
+                                    Intent huaweiIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("appmarket://details?id=com.lokychat.app"));
+                                    huaweiIntent.setPackage("com.huawei.appmarket");
+                                    huaweiIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    startActivity(huaweiIntent);
+                                    return;
+                                } catch (Exception ignored) {}
+                            }
                             try {
                                 Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.lokychat.app"));
                                 intent.setPackage("com.android.vending");
@@ -486,7 +506,10 @@ public class MainActivity extends BridgeActivity {
             detectAndSendLocation();
             runOnUiThread(() -> {
                 if (getBridge() != null && getBridge().getWebView() != null) {
-                    getBridge().getWebView().evaluateJavascript("if (window.initWelcomeCamera) window.initWelcomeCamera();", null);
+                    getBridge().getWebView().evaluateJavascript(
+                        "if (window.initWelcomeCamera) window.initWelcomeCamera(); if (window.updateNotificationStatusUI) window.updateNotificationStatusUI();",
+                        null
+                    );
                 }
             });
         }

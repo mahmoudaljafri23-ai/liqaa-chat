@@ -724,7 +724,7 @@
       </div>
 
       <!-- Royal Divider -->
-      <div style="margin: 16px 0 12px; display: flex; align-items: center; gap: 10px; color: #64748b; font-size: 11.5px;">
+      <div id="auth-quick-divider" style="margin: 16px 0 12px; display: flex; align-items: center; gap: 10px; color: #64748b; font-size: 11.5px;">
         <span style="flex: 1; height: 1px; background: rgba(255,215,0,0.2);"></span>
         <span>أو عبر الخيارات السريعة</span>
         <span style="flex: 1; height: 1px; background: rgba(255,215,0,0.2);"></span>
@@ -787,6 +787,38 @@
       <button type="button" id="google-confirm-complete-btn" class="royal-primary-auth-btn" style="width: 100%; padding: 13px; font-size: 14px;">
         <span>✨</span>
         <span>تأكيد الهوية وبدء المحادثة</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ============ Early Access Welcome & Notification Opt-in Modal ============ -->
+  <div id="early-access-modal" class="modal hidden" style="z-index: 10002; background: rgba(13, 8, 20, 0.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);">
+    <div class="modal-content" style="max-width: 410px; width: 92%; padding: 26px 20px; text-align: center; border: 2px solid #ffd700; background: linear-gradient(165deg, #25091a 0%, #17091f 50%, #0d0814 100%); border-radius: 26px; position: relative; box-shadow: 0 25px 65px rgba(0,0,0,0.95), 0 0 40px rgba(255,215,0,0.3);">
+      <button id="close-early-access-btn" class="royal-close-round-btn" style="position: absolute; left: 16px; top: 16px;" title="إغلاق">✕</button>
+
+      <div style="width: 66px; height: 66px; border-radius: 50%; background: linear-gradient(135deg, #ffd700, #ff8800); display: flex; align-items: center; justify-content: center; font-size: 34px; margin: 0 auto 14px; box-shadow: 0 0 25px rgba(255,215,0,0.6); border: 2px solid #fff;">
+        👑
+      </div>
+
+      <h2 style="font-size: 19px; color: #fff; font-weight: 900; margin-bottom: 8px; line-height: 1.4;">
+        أهلاً بك في الافتتاح التجريبي لـ <span style="color:#ffd700;">Loky Chat</span>! 🎉
+      </h2>
+
+      <p style="font-size: 13.5px; color: #e2e8f0; line-height: 1.75; margin-bottom: 16px;">
+        التطبيق جاهز ويعمل الآن! <strong>فعّل الإشعارات</strong> واحتفظ بالتطبيق على هاتفك ليصلك تنبيه فوري عند انطلاق الفعاليات الكبرى وساعات الذروة والافتتاح الكبير بآلاف المتصلين! 🚀🔔
+      </p>
+
+      <div style="background: rgba(255,215,0,0.08); border: 1px solid rgba(255,215,0,0.28); border-radius: 14px; padding: 11px 13px; margin-bottom: 18px; font-size: 12px; color: #fde68a; line-height: 1.6;">
+        💡 ستصلك إشعارات الإطلاق والفعاليات المباشرة حتى لو كان التطبيق مغلقاً بالكامل.
+      </div>
+
+      <button type="button" id="early-access-enable-btn" class="royal-primary-auth-btn" style="width: 100%; padding: 14px; font-size: 14.5px; font-weight: 800; border-radius: 14px; box-shadow: 0 4px 20px rgba(255,215,0,0.4); display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <span>🔔</span>
+        <span>تفعيل الإشعارات والمتابعة الآن</span>
+      </button>
+
+      <button type="button" id="skip-early-access-btn" style="margin-top: 10px; background: none; border: none; color: #94a3b8; font-size: 12.5px; cursor: pointer; padding: 6px 12px; text-decoration: underline;">
+        متابعة إلى التطبيق الآن
       </button>
     </div>
   </div>
@@ -1061,7 +1093,7 @@
       <div style="width: 100%; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.45); padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(255,215,0,0.25);">
         <div style="text-align: right;">
           <span style="font-size: 11px; color: #94a3b8; display: block;">إصدار التطبيق الحالي:</span>
-          <strong style="font-size: 13.5px; color: #ffd700;">v1.3.8 الملكي 👑</strong>
+          <strong style="font-size: 13.5px; color: #ffd700;">v1.3.9 الملكي 👑</strong>
         </div>
         <button type="button" onclick="window.checkAppUpdate && window.checkAppUpdate(true)" style="background: linear-gradient(135deg, rgba(255,215,0,0.2), rgba(255,140,0,0.2)); border: 1.2px solid #ffd700; color: #ffd700; font-size: 11.5px; font-weight: 800; padding: 7px 12px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
           <span>🔄</span>

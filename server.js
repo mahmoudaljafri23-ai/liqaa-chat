@@ -4,6 +4,7 @@ const https = require('https');
 const { Server } = require('socket.io');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const app = express();
 
@@ -113,6 +114,14 @@ app.get(['/delete-account', '/delete-account.html'], (req, res) => {
 app.set('trust proxy', true);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Latest Broadcast Endpoint (for closed-app background notification sync on all devices including Huawei HMS)
+app.get('/api/latest-notification', (req, res) => {
+  res.json({
+    success: true,
+    notification: latestGlobalNotification || null
+  });
+});
 
 // Instant server-side IP country detection (bypasses wrong phone locale settings)
 app.get('/api/my-country', async (req, res) => {
@@ -737,9 +746,9 @@ app.get('/api/profile', (req, res) => {
 // 🚀 App Version & In-App Force Update Management
 // =============================================
 let appVersionConfig = {
-  latestVersion: "1.3.8",
-  latestVersionCode: 39,
-  minRequiredVersionCode: 39, // Any installed version < 39 will be asked/forced to update
+  latestVersion: "1.3.9",
+  latestVersionCode: 40,
+  minRequiredVersionCode: 40, // Any installed version < 40 will be asked/forced to update
   forceUpdate: true,
   title: "تحديث جديد متوفر لـ Loky Chat! 🚀👑",
   message: "يرجى تحديث التطبيق الآن للاستمتاع بالسرعة الفائقة في الاتصال والمطابقة المباشرة ومكالمات الفيديو فائقة الوضوح.",
@@ -1014,8 +1023,111 @@ setInterval(() => {
   }
 }, 50);
 
-// Latest Global Broadcast state (cached so offline/guest users receive it when opening the app)
+// Latest Global Broadcast state (cached & persisted so closed/offline users receive it even on restart)
+const LATEST_NOTIF_FILE = path.join(__dirname, 'data', 'latest-notification.json');
 let latestGlobalNotification = null;
+
+function loadLatestNotification() {
+  try {
+    if (fs.existsSync(LATEST_NOTIF_FILE)) {
+      latestGlobalNotification = JSON.parse(fs.readFileSync(LATEST_NOTIF_FILE, 'utf8'));
+    }
+  } catch (e) {}
+}
+loadLatestNotification();
+
+function saveLatestNotification(notif) {
+  try {
+    const dir = path.join(__dirname, 'data');
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(LATEST_NOTIF_FILE, JSON.stringify(notif, null, 2), 'utf8');
+  } catch (e) {}
+}
+
+function getFirebaseServiceAccount() {
+  try {
+    if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+      const raw = process.env.FIREBASE_SERVICE_ACCOUNT.trim();
+      if (raw.startsWith('{')) return JSON.parse(raw);
+      return JSON.parse(Buffer.from(raw, 'base64').toString('utf8'));
+    }
+    const saFile = path.join(__dirname, 'data', 'firebase-service-account.json');
+    if (fs.existsSync(saFile)) {
+      return JSON.parse(fs.readFileSync(saFile, 'utf8'));
+    }
+  } catch (e) {
+    console.warn('[FCM] Service account parse error:', e.message);
+  }
+  return null;
+}
+
+async function sendFcmTopicPush(notif) {
+  const sa = getFirebaseServiceAccount();
+  if (!sa || !sa.client_email || !sa.private_key) {
+    return { sent: false, reason: 'NO_SERVICE_ACCOUNT' };
+  }
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+    const claim = Buffer.from(JSON.stringify({
+      iss: sa.client_email,
+      scope: 'https://www.googleapis.com/auth/firebase.messaging',
+      aud: 'https://oauth2.googleapis.com/token',
+      exp: now + 3600,
+      iat: now
+    })).toString('base64url');
+    const signer = crypto.createSign('RSA-SHA256');
+    signer.update(`${header}.${claim}`);
+    const signature = signer.sign(sa.private_key, 'base64url');
+    const jwt = `${header}.${claim}.${signature}`;
+
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${encodeURIComponent(jwt)}`
+    });
+    const tokenJson = await tokenRes.json();
+    if (!tokenJson.access_token) {
+      return { sent: false, reason: 'OAUTH_FAILED' };
+    }
+
+    const projectId = sa.project_id || 'loky-chat-a84a6';
+    const fcmRes = await fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${tokenJson.access_token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        message: {
+          topic: 'all_users',
+          notification: {
+            title: notif.title,
+            body: notif.message
+          },
+          data: {
+            id: String(notif.id || ''),
+            title: String(notif.title || ''),
+            message: String(notif.message || '')
+          },
+          android: {
+            priority: 'high',
+            notification: {
+              channel_id: 'lokychat_channel_main',
+              sound: 'default'
+            }
+          }
+        }
+      })
+    });
+    const fcmJson = await fcmRes.json();
+    console.log('[FCM HTTP v1 Push Result]:', fcmRes.status, fcmJson);
+    return { sent: fcmRes.ok, status: fcmRes.status };
+  } catch (err) {
+    console.warn('[FCM Push Error]:', err.message);
+    return { sent: false, reason: err.message };
+  }
+}
 
 // =============================================
 // Socket.IO Events
@@ -1226,18 +1338,25 @@ io.on('connection', (socket) => {
   });
 
   // Handle global notification broadcast by Admin Creator
-  socket.on('send_global_notification', (data) => {
+  socket.on('send_global_notification', async (data) => {
     const user = users.get(socket.id);
     const isAdmin = user && (user.phone === '0790181802' || user.username === 'mahmoud' || user.isAdmin || (user.accountEmail && (user.accountEmail.toLowerCase() === 'mahmoud.aljafri23@gmail.com' || user.accountEmail.toLowerCase() === 'mr.world2213@gmail.com')));
     if (isAdmin) {
       latestGlobalNotification = {
         id: 'notif_' + Date.now(),
-        title: data.title || 'Loky Chat - لوكي شات 🚀',
-        message: data.message || 'لديك إشعار جديد في تطبيق لوكي شات!',
+        title: (data && data.title) || 'Loky Chat - لوكي شات 🚀',
+        message: (data && data.message) || 'لديك إشعار جديد في تطبيق لوكي شات!',
         timestamp: Date.now()
       };
+      saveLatestNotification(latestGlobalNotification);
       io.emit('global_notification', latestGlobalNotification);
-      console.log(`[📢 Global Broadcast Sent by Admin]: ${data.message}`);
+      console.log(`[📢 Global Broadcast Sent by Admin]: ${latestGlobalNotification.message}`);
+      const fcmResult = await sendFcmTopicPush(latestGlobalNotification);
+      socket.emit('admin_broadcast_result', {
+        success: true,
+        fcmSent: !!fcmResult.sent,
+        fcmReason: fcmResult.reason || ''
+      });
     }
   });
 
