@@ -89,6 +89,61 @@ window.onNativeGoogleSignInError = function(code) {
   }
 };
 
+window.applyHuaweiAccount = function(email, name, picture, idToken) {
+  window._isHuaweiAuthBusy = false;
+  const hText = document.querySelector('#huawei-login-btn-text');
+  const hBtn = document.querySelector('#huawei-login-btn');
+  const hStatus = document.querySelector('#huawei-auth-status');
+  if (hBtn) { hBtn.style.opacity = '1'; hBtn.style.pointerEvents = 'auto'; }
+  if (hText) hText.textContent = 'المواصلة عبر معرف هواوي';
+  if (hStatus) hStatus.innerHTML = '';
+  window.applyGoogleAccount(email, name, picture, idToken);
+};
+
+window.onNativeHuaweiSignInError = function(code) {
+  console.warn('[Native Huawei Sign-In Error Code]:', code);
+  window._isHuaweiAuthBusy = false;
+  const hText = document.querySelector('#huawei-login-btn-text');
+  const hBtn = document.querySelector('#huawei-login-btn');
+  const hStatus = document.querySelector('#huawei-auth-status');
+  if (hBtn) { hBtn.style.opacity = '1'; hBtn.style.pointerEvents = 'auto'; }
+  if (hText) hText.textContent = 'المواصلة عبر معرف هواوي';
+  if (hStatus) hStatus.innerHTML = '';
+  if (code === 2012 || code === 12501) {
+    if (typeof showGemToast === 'function') showGemToast('ℹ️ تم إلغاء اختيار معرف هواوي');
+  } else {
+    if (typeof showGemToast === 'function') showGemToast('⚠️ تعذر الدخول بمعرف هواوي (كود: ' + code + ')، يمكنك الدخول بالبريد والرقم السري');
+  }
+};
+
+window.handleHuaweiLoginClick = function(e) {
+  if (e) {
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    if (typeof e.stopPropagation === 'function') e.stopPropagation();
+  }
+  if (window._isHuaweiAuthBusy) return;
+  window._isHuaweiAuthBusy = true;
+  const hText = document.querySelector('#huawei-login-btn-text');
+  const hBtn = document.querySelector('#huawei-login-btn');
+  const hStatus = document.querySelector('#huawei-auth-status');
+  if (hBtn) { hBtn.style.opacity = '0.75'; hBtn.style.pointerEvents = 'none'; }
+  if (hText) hText.textContent = '⏳ جاري الاتصال بمعرف هواوي...';
+  if (hStatus) hStatus.innerHTML = '<span style="color:#ffd700;">🔄 جاري فتح نافذة معرف هواوي...</span>';
+  setTimeout(() => {
+    if (window._isHuaweiAuthBusy) {
+      window._isHuaweiAuthBusy = false;
+      if (hBtn) { hBtn.style.opacity = '1'; hBtn.style.pointerEvents = 'auto'; }
+      if (hText) hText.textContent = 'المواصلة عبر معرف هواوي';
+      if (hStatus) hStatus.innerHTML = '';
+    }
+  }, 12000);
+  if (window.AndroidBridge && typeof window.AndroidBridge.startNativeHuaweiSignIn === 'function') {
+    window.AndroidBridge.startNativeHuaweiSignIn();
+  } else {
+    window.onNativeHuaweiSignInError(-1);
+  }
+};
+
 function initFirebase() {
   if (typeof firebase === 'undefined') {
     console.warn('[Firebase] SDK not loaded yet, will retry');
@@ -1711,8 +1766,8 @@ function initEmailSuggestions() {
 // =============================================
 // 🚀 App Version & In-App Force Update System
 // =============================================
-const CURRENT_APP_VERSION = '1.3.9';
-const CURRENT_VERSION_CODE = 40; // Version code of this build
+const CURRENT_APP_VERSION = '1.4.0';
+const CURRENT_VERSION_CODE = 41; // Version code of this build
 
 function getStoreFlavor() {
   try {
@@ -1726,9 +1781,9 @@ function getStoreFlavor() {
 function applyStoreFlavorUI() {
   if (getStoreFlavor() === 'huawei') {
     const googleBox = $('#google-auth-box');
-    const divider = $('#auth-quick-divider');
+    const huaweiBox = $('#huawei-auth-box');
     if (googleBox) googleBox.style.display = 'none';
-    if (divider) divider.style.display = 'none';
+    if (huaweiBox) huaweiBox.style.display = 'flex';
   }
 }
 

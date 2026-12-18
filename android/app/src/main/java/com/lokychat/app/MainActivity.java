@@ -225,6 +225,31 @@ public class MainActivity extends BridgeActivity {
         if (requestCode == RC_SIGN_IN) {
             Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(data);
             handleSignInResult(task);
+        } else if (requestCode == HuaweiAuthHelper.RC_HUAWEI_SIGN_IN) {
+            HuaweiAuthHelper.handleActivityResult(data, new HuaweiAuthHelper.Callback() {
+                @Override
+                public void onSuccess(String email, String name, String picture, String idToken) {
+                    runOnUiThread(() -> {
+                        if (getBridge() != null && getBridge().getWebView() != null) {
+                            String js = "window.applyHuaweiAccount && window.applyHuaweiAccount('"
+                                + escapeJs(email) + "', '"
+                                + escapeJs(name) + "', '"
+                                + escapeJs(picture) + "', '"
+                                + escapeJs(idToken) + "');";
+                            getBridge().getWebView().evaluateJavascript(js, null);
+                        }
+                    });
+                }
+
+                @Override
+                public void onError(int statusCode) {
+                    runOnUiThread(() -> {
+                        if (getBridge() != null && getBridge().getWebView() != null) {
+                            getBridge().getWebView().evaluateJavascript("window.onNativeHuaweiSignInError && window.onNativeHuaweiSignInError(" + statusCode + ");", null);
+                        }
+                    });
+                }
+            });
         }
     }
 
@@ -416,6 +441,11 @@ public class MainActivity extends BridgeActivity {
                     @JavascriptInterface
                     public String getStoreFlavor() {
                         return BuildConfig.STORE_FLAVOR;
+                    }
+
+                    @JavascriptInterface
+                    public void startNativeHuaweiSignIn() {
+                        runOnUiThread(() -> HuaweiAuthHelper.startSignIn(MainActivity.this));
                     }
 
                     @JavascriptInterface

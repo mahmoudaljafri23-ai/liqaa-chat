@@ -733,6 +733,17 @@
       <!-- Datalist for Saved Email Suggestions -->
       <datalist id="saved-emails-list"></datalist>
 
+      <!-- Quick Fast Action: Huawei ID Sign In (Visible ONLY on Huawei AppGallery build) -->
+      <div id="huawei-auth-box" style="display: none; width: 100%; margin-bottom: 6px; flex-direction: column; align-items: center;">
+        <button type="button" id="huawei-login-btn" class="action-button" onclick="window.handleHuaweiLoginClick && window.handleHuaweiLoginClick(event)" style="display: flex; width: 100%; max-width: 320px; padding: 12px; font-size: 14px; font-weight: 800; background: #cf0a2c; color: #ffffff; border: 1.5px solid #ff4d6d; border-radius: 50px; cursor: pointer; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 16px rgba(207, 10, 44, 0.4); margin: 0; transition: all 0.2s ease; touch-action: manipulation;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="pointer-events: none; flex-shrink: 0;">
+            <path d="M12 2c-.7 0-1.3.5-1.5 1.2L8.9 9.5c-.2.7.2 1.3.9 1.5.7.2 1.4-.2 1.6-.9l1.1-6.2C12.7 2.8 12.4 2 12 2zm-5.2 2.2c-.6.3-.9 1-.6 1.7l2.5 5.8c.3.6 1 .9 1.6.6.6-.3.9-1 .6-1.6L8.4 4.8c-.3-.6-1-.9-1.6-.6zm10.4 0c-.6-.3-1.3 0-1.6.6l-2.5 5.9c-.3.6 0 1.3.6 1.6.6.3 1.3 0 1.6-.6l2.5-5.8c.3-.7 0-1.4-.6-1.7zM3.2 8.9c-.4.5-.3 1.3.2 1.7l5 4c.5.4 1.3.3 1.7-.2.4-.5.3-1.3-.2-1.7l-5-4c-.5-.4-1.3-.3-1.7.2zm17.6 0c-.4-.5-1.2-.6-1.7-.2l-5 4c-.5.4-.6 1.2-.2 1.7.4.5 1.2.6 1.7.2l5-4c.5-.4.6-1.2.2-1.7zM2 14.8c-.1.7.3 1.3 1 1.4l6.2 1.3c.7.1 1.3-.3 1.4-1 .1-.7-.3-1.3-1-1.4l-6.2-1.3c-.7-.1-1.3.3-1.4 1zm20 0c-.1-.7-.7-1.1-1.4-1l-6.2 1.3c-.7.1-1.1.7-1 1.4.1.7.7 1.1 1.4 1l6.2-1.3c.7-.1 1.1-.7 1-1.4z"/>
+          </svg>
+          <span id="huawei-login-btn-text" style="pointer-events: none;">المواصلة عبر معرف هواوي</span>
+        </button>
+        <div id="huawei-auth-status" style="font-size: 12px; color: #ffd700; margin-top: 6px; min-height: 18px; font-weight: 700; text-align: center;"></div>
+      </div>
+
       <!-- Quick Fast Action: Google One-Tap / Sign In (Single Unified Button) -->
       <div id="google-auth-box" style="width: 100%; margin-bottom: 6px; display: flex; flex-direction: column; align-items: center;">
         <button type="button" id="google-login-btn" class="action-button" onclick="window.handleGoogleLoginClick && window.handleGoogleLoginClick(event)" ontouchend="window.handleGoogleLoginClick && window.handleGoogleLoginClick(event)" style="display: flex; width: 100%; max-width: 320px; padding: 12px; font-size: 14px; font-weight: 800; background: #ffffff; color: #202124; border: 1.5px solid #dadce0; border-radius: 50px; cursor: pointer; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.2); margin:0; transition: all 0.2s ease; touch-action: manipulation; -webkit-tap-highlight-color: rgba(255,215,0,0.3);">
@@ -763,7 +774,7 @@
         👑
       </div>
       <h3 style="font-size: 19px; color: #fff; font-weight: 900; margin-bottom: 4px;">مرحباً بك في <span style="color:#ffd700;">ديوان Loky</span>!</h3>
-      <p style="font-size: 12.5px; color: #cbd5e1; margin-bottom: 18px;">يرجى تحديد جنسك واسمك لإتمام الدخول عبر Google 💎</p>
+      <p style="font-size: 12.5px; color: #cbd5e1; margin-bottom: 18px;">يرجى تحديد جنسك واسمك لإتمام الدخول السريع 💎</p>
 
       <div style="text-align: right; margin-bottom: 14px;">
         <label style="font-size: 12px; color: #ffd700; font-weight: bold; display: block; margin-bottom: 6px;">اسمك المستعار في المحادثات 👤:</label>
@@ -1093,7 +1104,7 @@
       <div style="width: 100%; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.45); padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(255,215,0,0.25);">
         <div style="text-align: right;">
           <span style="font-size: 11px; color: #94a3b8; display: block;">إصدار التطبيق الحالي:</span>
-          <strong style="font-size: 13.5px; color: #ffd700;">v1.3.9 الملكي 👑</strong>
+          <strong style="font-size: 13.5px; color: #ffd700;">v1.4.0 الملكي 👑</strong>
         </div>
         <button type="button" onclick="window.checkAppUpdate && window.checkAppUpdate(true)" style="background: linear-gradient(135deg, rgba(255,215,0,0.2), rgba(255,140,0,0.2)); border: 1.2px solid #ffd700; color: #ffd700; font-size: 11.5px; font-weight: 800; padding: 7px 12px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; gap: 5px;">
           <span>🔄</span>

@@ -9,4 +9,6 @@ android/captures/
 
 *.apk
 *.aab
+**/agconnect-services.json
+
 
